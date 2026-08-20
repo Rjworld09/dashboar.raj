@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Restaurant Inventory & Sales Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, Segoe UI, Roboto, Inter, sans-serif; background:#0a0f1a; color:#e2e8f0; }
+  .hidden { display:none !important; }
+  /* ---------- LOGIN ---------- */
+  #loginScreen { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px; }
+  .loginBox { width:100%; max-width:400px; }
+  .brandRow { display:flex; align-items:center; gap:10px; justify-content:center; margin-bottom:24px; }
+  .brandIcon { width:36px; height:36px; border-radius:10px; background:rgba(124,111,238,.2); display:flex; align-items:center; justify-content:center; font-size:18px; }
+  .card { background:#141b2d; border:1px solid rgba(255,255,255,.06); border-radius:12px; }
+  .loginCard { padding:24px; }
+  .loginCard h1 { font-size:18px; font-weight:600; color:#fff; margin-bottom:4px; }
+  .loginCard p.sub { font-size:13px; color:#64748b; margin-bottom:20px; }
+  label { font-size:12px; color:#94a3b8; display:block; margin-bottom:6px; }
+  input[type=text],input[type=password],input[type=email],input[type=date],select {
+    width:100%; background:#0d1420; border:1px solid rgba(255,255,255,.1); color:#e2e8f0;
+    border-radius:8px; padding:10px 12px; font-size:13px; outline:none; margin-bottom:14px;
+  }
+  input:focus, select:focus { border-color:rgba(167,139,250,.6); }
+  .rowBetween { display:flex; align-items:center; justify-content:space-between; margin:-6px 0 18px; font-size:12px; color:#94a3b8; }
+  button { cursor:pointer; font-family:inherit; }
+  .btnPrimary { width:100%; background:#7c3aed; hover:none; color:#fff; border:none; border-radius:8px; padding:11px; font-size:13px; font-weight:500; }
+  .btnPrimary:hover { background:#6d28d9; }
+  .errBox { font-size:13px; color:#fca5a5; background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.2); border-radius:8px; padding:8px 12px; margin-bottom:14px; }
+  .demoBox { margin-top:18px; padding-top:14px; border-top:1px solid rgba(255,255,255,.06); font-size:11px; color:#64748b; line-height:1.7; }
+  .demoBox b { color:#94a3b8; }
+  /* ---------- APP LAYOUT ---------- */
+  #appScreen { display:flex; min-height:100vh; }
+  #sidebar { width:240px; background:#0d1420; border-right:1px solid rgba(255,255,255,.06); display:flex; flex-direction:column; height:100vh; position:sticky; top:0; }
+  .sbHead { display:flex; align-items:center; gap:10px; padding:16px; height:64px; border-bottom:1px solid rgba(255,255,255,.06); }
+  .sbTitle { font-size:13px; font-weight:600; color:#fff; }
+  .sbSub { font-size:10px; color:#64748b; }
+  #navList { flex:1; overflow-y:auto; padding:8px 0; }
+  .navItem { width:100%; display:flex; align-items:center; gap:10px; padding:10px 16px; font-size:13px; color:#94a3b8; background:none; border:none; text-align:left; }
+  .navItem:hover { background:rgba(255,255,255,.04); color:#e2e8f0; }
+  .navItem.active { background:rgba(124,58,237,.15); color:#c4b5fd; border-right:2px solid #a78bfa; }
+  .navIcon { width:16px; text-align:center; }
+  .sbFoot { border-top:1px solid rgba(255,255,255,.06); padding:12px; }
+  .userRow { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .avatar { width:28px; height:28px; border-radius:50%; background:rgba(124,58,237,.2); color:#c4b5fd; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; }
+  .userName { font-size:12px; color:#e2e8f0; }
+  .userRole { font-size:10px; color:#64748b; }
+  .logoutBtn { width:100%; display:flex; align-items:center; gap:8px; padding:8px; font-size:12px; color:#94a3b8; background:none; border:none; border-radius:8px; }
+  .logoutBtn:hover { color:#fca5a5; background:rgba(239,68,68,.1); }
+  #main { flex:1; min-width:0; }
+  #topbar { height:64px; border-bottom:1px solid rgba(255,255,255,.06); display:flex; align-items:center; justify-content:space-between; padding:0 24px; position:sticky; top:0; background:rgba(10,15,26,.95); backdrop-filter:blur(6px); z-index:5;}
+  #pageTitle { font-size:16px; font-weight:600; color:#fff; }
+  #pageSub { font-size:11px; color:#64748b; }
+  .liveDot { display:inline-block; width:6px; height:6px; border-radius:50%; background:#34d399; margin-right:5px; }
+  #content { padding:24px; }
+  /* ---------- KPI ---------- */
+  .kpiGrid { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:20px; }
+  .kpiCard { flex:1; min-width:150px; background:#141b2d; border:1px solid rgba(255,255,255,.06); border-radius:12px; padding:14px; }
+  .kpiTop { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .kpiLabel { font-size:10px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:#64748b; }
+  .kpiIcon { width:26px; height:26px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:13px; }
+  .kpiVal { font-size:19px; font-weight:600; color:#fff; margin-bottom:4px; }
+  .kpiDelta { font-size:11px; }
+  .up { color:#34d399; } .down { color:#f87171; }
+  /* ---------- GRID / CHARTS ---------- */
+  .grid2 { display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:20px; }
+  .grid2b { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+  @media (max-width:900px) { .grid2, .grid2b { grid-template-columns:1fr; } }
+  .chartCard { background:#141b2d; border:1px solid rgba(255,255,255,.06); border-radius:12px; padding:16px; }
+  .chartTitle { font-size:13px; font-weight:600; color:#e2e8f0; margin-bottom:10px; }
+  /* ---------- TABLE ---------- */
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th { text-align:left; color:#64748b; font-weight:500; padding:8px; border-bottom:1px solid rgba(255,255,255,.06); white-space:nowrap; }
+  td { padding:7px 8px; border-bottom:1px solid rgba(255,255,255,.05); color:#cbd5e1; white-space:nowrap; }
+  tr:hover td { background:rgba(255,255,255,.02); }
+  .badge { padding:2px 8px; border-radius:6px; font-size:10px; font-weight:500; }
+  .badgeRed { background:rgba(239,68,68,.15); color:#fca5a5; }
+  .badgeGreen { background:rgba(52,211,153,.15); color:#6ee7b7; }
+  .badgeAmber { background:rgba(245,158,11,.15); color:#fcd34d; }
+  .badgeGray { background:rgba(148,163,184,.15); color:#cbd5e1; }
+  .tableWrap { overflow-x:auto; }
+  /* ---------- FILTER BAR ---------- */
+  .filterBar { background:#141b2d; border:1px solid rgba(255,255,255,.06); border-radius:12px; padding:14px; margin-bottom:20px; }
+  .filterLabel { font-size:11px; color:#64748b; margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+  .filterGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
+  .filterGrid label { margin-bottom:4px; }
+  .filterGrid input, .filterGrid select { margin-bottom:0; }
+  /* ---------- ADMIN ---------- */
+  .tabRow { display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap; }
+  .tabBtn { font-size:12px; padding:8px 14px; border-radius:8px; border:1px solid rgba(255,255,255,.1); background:none; color:#94a3b8; }
+  .tabBtn.active { background:rgba(124,58,237,.15); border-color:rgba(167,139,250,.4); color:#c4b5fd; }
+  .noAccess { text-align:center; padding:50px 20px; }
+  .noAccess .icon { font-size:26px; margin-bottom:12px; color:#475569; }
+  /* ---------- FORMS / USER MGMT ---------- */
+  .formRow { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; align-items:end; }
+  .formRow input, .formRow select { margin-bottom:0; }
+  .btnSecondary { font-size:12px; background:rgba(255,255,255,.05); color:#cbd5e1; border:1px solid rgba(255,255,255,.1); border-radius:8px; padding:8px 14px; }
+  .btnSecondary:hover { background:rgba(255,255,255,.1); }
+  .btnDanger { font-size:11px; background:rgba(239,68,68,.12); color:#fca5a5; border:1px solid rgba(239,68,68,.25); border-radius:6px; padding:5px 9px; }
+  .btnDanger:hover { background:rgba(239,68,68,.22); }
+  .btnGhostSm { font-size:11px; color:#c4b5fd; background:none; border:1px solid rgba(167,139,250,.3); border-radius:6px; padding:5px 9px; }
+  .btnGhostSm:hover { background:rgba(167,139,250,.1); }
+  .toast { position:fixed; bottom:20px; right:20px; background:#141b2d; border:1px solid rgba(52,211,153,.3); color:#6ee7b7; padding:10px 16px; border-radius:8px; font-size:13px; z-index:100; box-shadow:0 4px 20px rgba(0,0,0,.4); }
+  .reportHero { background:linear-gradient(135deg,rgba(124,58,237,.12),rgba(239,68,68,.08)); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:20px 22px; margin-bottom:20px; }
+  .permToggleRow { display:flex; align-items:center; justify-content:space-between; padding:9px 0; border-bottom:1px solid rgba(255,255,255,.05); font-size:12px; color:#cbd5e1; }
+  .switch { position:relative; width:36px; height:20px; }
+  .switch input { opacity:0; width:0; height:0; margin:0; }
+  .slider { position:absolute; inset:0; background:rgba(255,255,255,.12); border-radius:20px; transition:.2s; cursor:pointer; }
+  .slider:before { content:""; position:absolute; width:14px; height:14px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
+  .switch input:checked + .slider { background:#7c3aed; }
+  .switch input:checked + .slider:before { transform:translateX(16px); }
+  /* ---------- MODAL ---------- */
+  .modalBg { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:50; display:flex; align-items:center; justify-content:center; padding:16px; }
+  .modalCard { background:#0d1420; border:1px solid rgba(255,255,255,.1); border-radius:12px; width:100%; max-width:700px; max-height:85vh; overflow-y:auto; }
+  .modalHead { display:flex; align-items:center; justify-content:space-between; padding:16px; border-bottom:1px solid rgba(255,255,255,.06); position:sticky; top:0; background:#0d1420; }
+  .closeBtn { background:none; border:none; color:#64748b; font-size:18px; }
+  .closeBtn:hover { color:#e2e8f0; }
+  ::-webkit-scrollbar { width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); border-radius:4px; }
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN SCREEN ============ -->
+<div id="loginScreen">
+  <div class="loginBox">
+    <div class="brandRow">
+      <div class="brandIcon">🍴</div>
+      <div>
+        <div style="color:#fff;font-weight:600;font-size:15px;">Restaurant Analytics</div>
+        <div style="color:#64748b;font-size:11px;">Inventory & Sales Dashboard</div>
+      </div>
+    </div>
+    <div class="card loginCard">
+      <h1>Sign in</h1>
+      <p class="sub">Use your company credentials to continue.</p>
+      <div id="loginError" class="errBox hidden"></div>
+      <label>Email or username</label>
+      <input type="text" id="loginUser" placeholder="admin" />
+      <label>Password</label>
+      <input type="password" id="loginPass" placeholder="••••••••" />
+      <div class="rowBetween">
+        <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" id="rememberMe" checked style="width:auto;margin:0;"/> Remember me</label>
+        <span style="color:#a78bfa;cursor:pointer;">Forgot password?</span>
+      </div>
+      <button class="btnPrimary" onclick="doLogin()">🔒 Sign in</button>
+      <div class="demoBox">
+        <b>Demo accounts</b><br/>
+        admin / Admin@123 — Administrator (full access)<br/>
+        priya.rm / Priya@123 — Regional Manager (3 cities)<br/>
+        rahul.staff / Rahul@123 — Outlet Staff (1 outlet, view-only)<br/>
+        anita.audit / Anita@123 — Auditor (view + export)
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP SCREEN ============ -->
+<div id="appScreen" class="hidden">
+  <div id="sidebar">
+    <div class="sbHead">
+      <div class="brandIcon">🍴</div>
+      <div><div class="sbTitle">Restaurant Analytics</div><div class="sbSub">Inventory & Sales</div></div>
+    </div>
+    <div id="navList"></div>
+    <div class="sbFoot">
+      <div class="userRow">
+        <div class="avatar" id="userAvatar"></div>
+        <div><div class="userName" id="userNameLbl"></div><div class="userRole" id="userRoleLbl"></div></div>
+      </div>
+      <button class="logoutBtn" onclick="doLogout()">⏻ Log out</button>
+    </div>
+  </div>
+  <div id="main">
+    <div id="topbar">
+      <div><div id="pageTitle"></div><div id="pageSub">Live tracking of sales, wastage, stock & variance across all outlets</div></div>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <span style="font-size:11px;color:#64748b;" id="updatedTime"></span>
+        <button onclick="refreshData()" style="font-size:12px;background:rgba(255,255,255,.05);color:#cbd5e1;border:none;border-radius:8px;padding:7px 12px;">↻ Refresh</button>
+        <span style="font-size:11px;color:#34d399;"><span class="liveDot"></span>Live</span>
+      </div>
+    </div>
+    <div id="content"></div>
+  </div>
+</div>
+
+<div id="drillModal" class="hidden"></div>
+
+<script>
+/* ============================= MOCK DATA / SCHEMA ============================= */
+const CITIES=["Noida","Delhi","Gurgaon","Ghaziabad","Lucknow","Jaipur"];
+const CATEGORIES=["Vegetables","Dairy","Meat & Poultry","Grains & Flour","Beverages","Packaging"];
+const OUTLETS=["ND-Alpha 2","DL-Karol Bagh","DL-Shahjurpat","ND-Sector141","GGN-Sector 52","DL-Vasant Kunj","ND-Sector 45","DL-Krishna Nagar","GZB-Vasundhara","DL-Janakpuri"];
+function outletCity(o){ if(o.startsWith("ND-"))return"Noida"; if(o.startsWith("DL-"))return"Delhi"; if(o.startsWith("GGN-"))return"Gurgaon"; if(o.startsWith("GZB-"))return"Ghaziabad"; return"Noida"; }
+let seed=42; function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
+
+function genRows(){
+  const rows=[]; const dates=[]; const start=new Date("2026-07-01");
+  for(let i=0;i<40;i++){ const d=new Date(start); d.setDate(d.getDate()+i); dates.push(d.toISOString().slice(0,10)); }
+  let id=1;
+  OUTLETS.forEach(outlet=>{
+    const city=outletCity(outlet);
+    dates.forEach(date=>{
+      CATEGORIES.forEach(cat=>{
+        const price=Math.round(50+rnd()*450);
+        const opening=Math.round(50+rnd()*200);
+        const purchase=Math.round(20+rnd()*150);
+        const totalStock=opening+purchase;
+        const consumed=Math.round(totalStock*(0.55+rnd()*0.25));
+        const wastage=Math.round(consumed*(0.02+rnd()*0.09));
+        const shortage=Math.round(rnd()*10);
+        const closingStock=Math.max(0,totalStock-consumed-wastage);
+        const difference=Math.round((rnd()-0.5)*20);
+        rows.push({id:id++,restaurant:outlet,city,date,category:cat,
+          reconciliationPrice:price,opening,purchase,totalStock,consumed,wastage,shortage,closingStock,difference,
+          salesValue:Math.round(consumed*price*1.5), wastageValue:wastage*price, purchaseValue:purchase*price,
+          consumptionValue:consumed*price, shortageValue:shortage*price, reconciliationAmt:difference*price});
+      });
+    });
+  });
+  return rows;
+}
+const RAW_ROWS=genRows();
+
+function genOrders(){
+  const rows=[]; const reasons=["Customer changed mind","Payment failed","Item unavailable","Delivery delay","Wrong order"];
+  let id=1000;
+  for(let i=0;i<300;i++){
+    const outlet=OUTLETS[Math.floor(rnd()*OUTLETS.length)];
+    const cancelled=rnd()<0.12;
+    rows.push({id:id++,date:`2026-0${7+Math.floor(rnd()*2)}-${String(1+Math.floor(rnd()*27)).padStart(2,"0")}`,
+      outlet,city:outletCity(outlet),item:`Item ${Math.floor(rnd()*40)+1}`,amount:Math.round(150+rnd()*1200),
+      status:cancelled?"Cancelled":"Completed", reason:cancelled?reasons[Math.floor(rnd()*reasons.length)]:""});
+  }
+  return rows;
+}
+const ORDER_ROWS=genOrders();
+
+/* ============================= RBAC ============================= */
+const MODULES=[
+  {key:"overview",label:"Overview",icon:"📊"},{key:"outlets",label:"Outlets",icon:"🏪"},
+  {key:"wastage",label:"Wastage Analysis",icon:"⚠️"},{key:"variance",label:"Variance Analysis",icon:"⇄"},
+  {key:"purchase",label:"Purchase Analysis",icon:"🛒"},{key:"stock",label:"Stock Analysis",icon:"📦"},
+  {key:"category",label:"Category Analysis",icon:"🏷️"},{key:"cityAnalysis",label:"City Analysis",icon:"📍"},
+  {key:"orders",label:"Orders (Cancelled)",icon:"❌"},{key:"rawData",label:"Raw Data",icon:"🗄️"},
+  {key:"dataHealth",label:"Data Health",icon:"💓"},{key:"reports",label:"Reports & Export",icon:"📤"},
+  {key:"alerts",label:"Alerts",icon:"🔔"},{key:"admin",label:"Admin Panel",icon:"🛡️"},{key:"settings",label:"Settings",icon:"⚙️"},
+];
+const PERM_LEVELS=["No Access","View","Edit","Export","Full Access"];
+function permOK(level,need){ return PERM_LEVELS.indexOf(level)>=PERM_LEVELS.indexOf(need); }
+
+const ROLES={
+  Administrator:{ permissions:Object.fromEntries(MODULES.map(m=>[m.key,"Full Access"])), cityAccess:"all", outletAccess:"all" },
+  "Regional Manager":{ permissions:Object.fromEntries(MODULES.map(m=>[m.key,m.key==="admin"?"No Access":"Export"])), cityAccess:"selected", cities:["Noida","Delhi","Gurgaon"], outletAccess:"all" },
+  "Outlet Staff":{ permissions:Object.fromEntries(MODULES.map(m=>[m.key,["overview","outlets","wastage","stock"].includes(m.key)?"View":"No Access"])), cityAccess:"selected", cities:["Noida"], outletAccess:"selected", outlets:["ND-Alpha 2"] },
+  Auditor:{ permissions:Object.fromEntries(MODULES.map(m=>[m.key,["rawData","dataHealth","variance","reports"].includes(m.key)?"Export":(m.key==="admin"?"No Access":"View")])), cityAccess:"all", outletAccess:"all" },
+};
+const SEED_USERS=[
+  {id:1,name:"MIS Admin",username:"admin",password:"Admin@123",role:"Administrator",canUpload:true,active:true},
+  {id:2,name:"Priya Sharma",username:"priya.rm",password:"Priya@123",role:"Regional Manager",canUpload:false,active:true},
+  {id:3,name:"Rahul Verma",username:"rahul.staff",password:"Rahul@123",role:"Outlet Staff",canUpload:false,active:true},
+  {id:4,name:"Anita Auditor",username:"anita.audit",password:"Anita@123",role:"Auditor",canUpload:false,active:true},
+];
+/* ---------------------------- LOCAL PERSISTENCE ----------------------------
+   This is a static front-end demo (no server). Users, roles and uploaded rows are
+   saved in THIS BROWSER's localStorage so they survive a refresh. They will NOT
+   sync across different devices/browsers. Replace with a real database + backend
+   API before relying on this beyond an internal demo. */
+function loadLS(key,fallback){ try{ const v=localStorage.getItem(key); return v?JSON.parse(v):fallback; }catch(e){ return fallback; } }
+function saveLS(key,val){ try{ localStorage.setItem(key,JSON.stringify(val)); }catch(e){} }
+let USERS=loadLS("rda_users",SEED_USERS);
+let nextUserId=Math.max(0,...USERS.map(u=>u.id))+1;
+function persistUsers(){ saveLS("rda_users",USERS); }
+function persistRoles(){ saveLS("rda_roles",ROLES); }
+const savedRoles=loadLS("rda_roles",null);
+if(savedRoles){ Object.keys(ROLES).forEach(r=>{ if(savedRoles[r]) ROLES[r]=savedRoles[r]; }); }
+let AUDIT=loadLS("rda_audit",[]).map(a=>({...a,ts:new Date(a.ts)}));
+function persistAudit(){ saveLS("rda_audit",AUDIT.slice(0,300)); }
+const savedRows=loadLS("rda_uploaded_rows",[]);
+if(savedRows.length) savedRows.forEach(r=>RAW_ROWS.push(r));
+function persistUploadedRows(newRows){ const cur=loadLS("rda_uploaded_rows",[]); saveLS("rda_uploaded_rows",cur.concat(newRows)); }
+
+function authorize(user,moduleKey,need="View"){
+  if(!user) return false;
+  const role=ROLES[user.role]; if(!role) return false;
+  return permOK(role.permissions[moduleKey]||"No Access",need);
+}
+function scopeRows(rows,user){
+  const role=ROLES[user.role]; if(!role) return [];
+  let out=rows;
+  if(role.cityAccess==="selected") out=out.filter(r=>(role.cities||[]).includes(r.city));
+  if(role.outletAccess==="selected") out=out.filter(r=>(role.outlets||[]).includes(r.restaurant||r.outlet));
+  return out;
+}
+
+/* ============================= STATE ============================= */
+let currentUser=null, activeModule="overview", lastUpdated=new Date();
+let filters={dateFrom:"2026-07-01",dateTo:"2026-08-09",outlet:"",city:"",category:""};
+let charts={};
+
+/* ============================= HELPERS ============================= */
+function fmtINR(n){ if(n==null||isNaN(n))return"₹0"; const abs=Math.abs(n); const sign=n<0?"-":"";
+  if(abs>=10000000) return sign+"₹"+(abs/10000000).toFixed(2)+"Cr";
+  if(abs>=100000) return sign+"₹"+(abs/100000).toFixed(2)+"L";
+  return sign+"₹"+Math.round(abs).toLocaleString("en-IN"); }
+function fmtNum(n){ return Math.round(n).toLocaleString("en-IN"); }
+function aggBy(rows,key,valKey){ const m={}; rows.forEach(r=>{ m[r[key]]=(m[r[key]]||0)+r[valKey]; }); return m; }
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+function downloadCSV(filename,rows,columns){
+  if(!rows.length){ alert("No data to export."); return; }
+  const cols=columns||Object.keys(rows[0]);
+  const esc=v=>{ v=(v===undefined||v===null)?"":String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  const header=cols.map(esc).join(",");
+  const body=rows.map(r=>cols.map(c=>esc(r[c])).join(",")).join("\n");
+  const blob=new Blob([header+"\n"+body],{type:"text/csv;charset=utf-8;"});
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(blob); link.download=filename;
+  document.body.appendChild(link); link.click(); document.body.removeChild(link);
+  AUDIT.unshift({type:"Export",actor:currentUser.username,detail:"Downloaded "+filename,ts:new Date()});
+}
+function parseCSV(text){
+  const lines=text.trim().split(/\r?\n/); if(!lines.length) return [];
+  const headers=lines[0].split(",").map(h=>h.trim());
+  return lines.slice(1).filter(l=>l.trim()).map(line=>{
+    const cells=line.split(","); const obj={};
+    headers.forEach((h,i)=>{ obj[h]=cells[i]!==undefined?cells[i].trim():""; });
+    return obj;
+  });
+}
+
+/* ============================= AUTH ============================= */
+function doLogin(){
+  const u=document.getElementById("loginUser").value.trim();
+  const p=document.getElementById("loginPass").value;
+  const user=USERS.find(x=>x.username===u && x.password===p && x.active!==false);
+  const errBox=document.getElementById("loginError");
+  if(!user){ errBox.textContent="Invalid username or password, or account disabled."; errBox.classList.remove("hidden"); return; }
+  errBox.classList.add("hidden");
+  currentUser=user;
+  AUDIT.unshift({type:"Login",actor:user.username,detail:"Signed in",ts:new Date()}); persistAudit();
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("appScreen").classList.remove("hidden");
+  document.getElementById("userAvatar").textContent=user.name.split(" ").map(x=>x[0]).join("").slice(0,2);
+  document.getElementById("userNameLbl").textContent=user.name;
+  document.getElementById("userRoleLbl").textContent=user.role;
+  activeModule = authorize(user,"overview")?"overview": (MODULES.find(m=>authorize(user,m.key))||{key:"settings"}).key;
+  renderNav(); renderPage();
+}
+function doLogout(){
+  if(currentUser){ AUDIT.unshift({type:"Logout",actor:currentUser.username,detail:"Signed out",ts:new Date()}); persistAudit(); }
+  currentUser=null;
+  document.getElementById("appScreen").classList.add("hidden");
+  document.getElementById("loginScreen").classList.remove("hidden");
+  document.getElementById("loginUser").value=""; document.getElementById("loginPass").value="";
+}
+function refreshData(){ lastUpdated=new Date(); document.getElementById("updatedTime").textContent="Updated "+lastUpdated.toLocaleTimeString(); }
+
+/* ============================= NAV ============================= */
+function renderNav(){
+  const list=document.getElementById("navList"); list.innerHTML="";
+  MODULES.filter(m=>authorize(currentUser,m.key,"View")).forEach(m=>{
+    const btn=document.createElement("button");
+    btn.className="navItem"+(m.key===activeModule?" active":"");
+    btn.innerHTML=`<span class="navIcon">${m.icon}</span><span>${m.label}</span>`;
+    btn.onclick=()=>{ activeModule=m.key; renderNav(); renderPage(); };
+    list.appendChild(btn);
+  });
+}
+
+/* ============================= FILTER + SCOPED DATA ============================= */
+function getScopedRows(){ return scopeRows(RAW_ROWS,currentUser); }
+function getFilteredRows(){
+  return getScopedRows().filter(r=>
+    (!filters.dateFrom||r.date>=filters.dateFrom) && (!filters.dateTo||r.date<=filters.dateTo) &&
+    (!filters.outlet||r.restaurant===filters.outlet) && (!filters.city||r.city===filters.city) &&
+    (!filters.category||r.category===filters.category));
+}
+function filterBarHTML(){
+  const scoped=getScopedRows();
+  const cityOpts=[...new Set(scoped.map(r=>r.city))].sort();
+  const outletOpts=[...new Set(scoped.map(r=>r.restaurant))].sort();
+  return `<div class="filterBar">
+    <div class="filterLabel">▤ Filters</div>
+    <div class="filterGrid">
+      <div><label>Date from</label><input type="date" value="${filters.dateFrom}" onchange="filters.dateFrom=this.value;renderPage();"/></div>
+      <div><label>Date to</label><input type="date" value="${filters.dateTo}" onchange="filters.dateTo=this.value;renderPage();"/></div>
+      <div><label>Outlet</label><select onchange="filters.outlet=this.value;renderPage();">
+        <option value="">All outlets</option>${outletOpts.map(o=>`<option ${filters.outlet===o?"selected":""}>${o}</option>`).join("")}</select></div>
+      <div><label>City</label><select onchange="filters.city=this.value;renderPage();">
+        <option value="">All cities</option>${cityOpts.map(c=>`<option ${filters.city===c?"selected":""}>${c}</option>`).join("")}</select></div>
+      <div><label>Category</label><select onchange="filters.category=this.value;renderPage();">
+        <option value="">All categories</option>${CATEGORIES.map(c=>`<option ${filters.category===c?"selected":""}>${c}</option>`).join("")}</select></div>
+    </div></div>`;
+}
+
+/* ============================= PAGE RENDER ============================= */
+function renderPage(){
+  Object.keys(charts).forEach(destroyChart);
+  const content=document.getElementById("content");
+  const mod=MODULES.find(m=>m.key===activeModule);
+  document.getElementById("pageTitle").textContent=mod?mod.label:"";
+  document.getElementById("updatedTime").textContent="Updated "+lastUpdated.toLocaleTimeString();
+
+  if(!authorize(currentUser,activeModule,"View")){
+    content.innerHTML=`<div class="card noAccess"><div class="icon">🔒</div>
+      <div style="color:#e2e8f0;font-weight:500;margin-bottom:4px;">You don't have access to ${mod?mod.label:""}</div>
+      <div style="color:#64748b;font-size:13px;">Ask your administrator to grant permission for this module.</div></div>`;
+    return;
+  }
+  const canExport=authorize(currentUser,activeModule,"Export");
+  const needsFilter=["overview","outlets","wastage","variance","purchase","stock","category","cityAnalysis","rawData"];
+  let html = needsFilter.includes(activeModule) ? filterBarHTML() : "";
+
+  if(activeModule==="overview") html+=overviewHTML(canExport);
+  else if(activeModule==="outlets") html+=genericBarHTML("Sales by outlet","restaurant","salesValue","Sales","#7C6FEE");
+  else if(activeModule==="wastage") html+=genericBarHTML("Wastage by outlet","restaurant","wastageValue","Wastage","#EF4444");
+  else if(activeModule==="variance") html+=genericBarHTML("Reconciliation variance by outlet","restaurant","reconciliationAmt","Reconciliation","#14B8A6");
+  else if(activeModule==="purchase") html+=genericBarHTML("Purchase value by outlet","restaurant","purchaseValue","Purchase","#3B82F6");
+  else if(activeModule==="stock") html+=genericBarHTML("Closing stock by outlet","restaurant","closingStock","Closing Stock","#7C6FEE");
+  else if(activeModule==="category") html+=genericBarHTML("Wastage by category","category","wastageValue","Wastage","#F59E0B");
+  else if(activeModule==="cityAnalysis") html+=genericBarHTML("Sales by city","city","salesValue","Sales","#22C55E");
+  else if(activeModule==="orders") html+=ordersHTML(canExport);
+  else if(activeModule==="rawData") html+=rawDataHTML(canExport);
+  else if(activeModule==="dataHealth") html+=dataHealthHTML();
+  else if(activeModule==="reports") html+=reportsHTML(canExport);
+  else if(activeModule==="alerts") html+=alertsHTML();
+  else if(activeModule==="admin") html+=adminHTML();
+  else if(activeModule==="settings") html+=settingsHTML();
+
+  content.innerHTML=html;
+  if(activeModule==="overview") drawOverviewCharts();
+  if(["outlets","wastage","variance","purchase","stock","category","cityAnalysis"].includes(activeModule)) drawGenericChart();
+  if(activeModule==="orders") drawOrdersChart();
+  if(activeModule==="admin") bindAdminEvents();
+  if(activeModule==="reports" && reportView==="wastage") drawWastageReportCharts();
+}
+
+/* ---------- OVERVIEW ---------- */
+function overviewHTML(canExport){
+  const rows=getFilteredRows();
+  const t=rows.reduce((a,r)=>({sales:a.sales+r.salesValue,wastage:a.wastage+r.wastageValue,purchase:a.purchase+r.purchaseValue,
+    consumption:a.consumption+r.consumptionValue,shortage:a.shortage+r.shortageValue,reconciliation:a.reconciliation+r.reconciliationAmt}),
+    {sales:0,wastage:0,purchase:0,consumption:0,shortage:0,reconciliation:0});
+  const outletSet=new Set(rows.map(r=>r.restaurant));
+  const byOutlet={};
+  rows.forEach(r=>{ if(!byOutlet[r.restaurant]) byOutlet[r.restaurant]={outlet:r.restaurant,city:r.city,sales:0,wastage:0,purchase:0,consumption:0,shortage:0,reconciliationAmt:0};
+    const o=byOutlet[r.restaurant]; o.sales+=r.salesValue; o.wastage+=r.wastageValue; o.purchase+=r.purchaseValue; o.consumption+=r.consumptionValue; o.shortage+=r.shortageValue; o.reconciliationAmt+=r.reconciliationAmt; });
+  const outletArr=Object.values(byOutlet);
+  const rowsHTML=outletArr.slice(0,10).map(o=>{
+    const wp=o.consumption?(o.wastage/o.consumption)*100:0;
+    const status=wp>8?{t:"High Wastage",c:"badgeRed"}:o.shortage>20000?{t:"High Shortage",c:"badgeAmber"}:{t:"Normal",c:"badgeGreen"};
+    return `<tr><td style="color:#e2e8f0;font-weight:500;">${o.outlet}</td><td>${o.city}</td><td>${fmtINR(o.sales)}</td><td>${fmtINR(o.purchase)}</td>
+      <td style="color:#fca5a5;">${fmtINR(o.wastage)}</td><td>${wp.toFixed(2)}%</td><td>${fmtINR(o.shortage)}</td><td>${fmtINR(o.reconciliationAmt)}</td>
+      <td><span class="badge ${status.c}">${status.t}</span></td></tr>`;
+  }).join("");
+  return `<div class="kpiGrid">
+    ${kpi("Total Sales",fmtINR(t.sales),"12.6%",true,"#7C6FEE","💰")}
+    ${kpi("Total Wastage",fmtINR(t.wastage),"8.4%",false,"#EF4444","⚠️")}
+    ${kpi("Total Purchase",fmtINR(t.purchase),"18.7%",true,"#3B82F6","🛒")}
+    ${kpi("Total Consumption",fmtINR(t.consumption),"10.2%",true,"#22C55E","📦")}
+    ${kpi("Total Shortage",fmtINR(t.shortage),"15.4%",false,"#F59E0B","⚠️")}
+    ${kpi("Reconciliation Amt",fmtINR(t.reconciliation),"11.8%",true,"#14B8A6","📋")}
+    ${kpi("Active Outlets",outletSet.size,null,true,"#3B82F6","🏪")}
+  </div>
+  <div class="grid2">
+    <div class="chartCard"><div class="chartTitle">Sales vs wastage trend</div><canvas id="trendChart" height="90"></canvas></div>
+    <div class="chartCard"><div class="chartTitle">Wastage by category</div><canvas id="catPie" height="120"></canvas></div>
+  </div>
+  <div class="grid2b">
+    <div class="chartCard"><div class="chartTitle">Top outlets by sales</div><canvas id="topSalesChart" height="140"></canvas></div>
+    <div class="chartCard"><div class="chartTitle">Top outlets by wastage</div><canvas id="topWasteChart" height="140"></canvas></div>
+  </div>
+  <div class="card" style="padding:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div class="chartTitle" style="margin:0;">All outlets — performance summary</div>
+      ${canExport?'<button onclick="exportOverviewCSV()" style="font-size:11px;color:#c4b5fd;border:1px solid rgba(167,139,250,.3);background:none;border-radius:8px;padding:6px 10px;">📤 Export CSV</button>':""}
+    </div>
+    <div class="tableWrap"><table><thead><tr><th>Outlet</th><th>City</th><th>Sales</th><th>Purchase</th><th>Wastage</th><th>Wastage %</th><th>Shortage</th><th>Recon. Amt</th><th>Status</th></tr></thead>
+    <tbody>${rowsHTML||'<tr><td colspan="9" style="text-align:center;color:#64748b;">No data in current scope/filters.</td></tr>'}</tbody></table></div>
+  </div>`;
+}
+function kpi(label,val,delta,good,color,icon){
+  return `<div class="kpiCard"><div class="kpiTop"><span class="kpiLabel">${label}</span>
+    <div class="kpiIcon" style="background:${color}22;color:${color};">${icon}</div></div>
+    <div class="kpiVal">${val}</div>
+    ${delta?`<div class="kpiDelta ${good?"up":"down"}">${good?"↑":"↓"} ${delta} vs prev period</div>`:""}</div>`;
+}
+function drawOverviewCharts(){
+  const rows=getFilteredRows();
+  const byDate={}; rows.forEach(r=>{ if(!byDate[r.date])byDate[r.date]={sales:0,wastage:0}; byDate[r.date].sales+=r.salesValue; byDate[r.date].wastage+=r.wastageValue; });
+  const dates=Object.keys(byDate).sort();
+  charts.trendChart=new Chart(document.getElementById("trendChart"),{type:"line",
+    data:{labels:dates.map(d=>d.slice(5)),datasets:[
+      {label:"Sales",data:dates.map(d=>byDate[d].sales),borderColor:"#3B82F6",backgroundColor:"#3B82F633",fill:true,tension:.3,pointRadius:0},
+      {label:"Wastage",data:dates.map(d=>byDate[d].wastage),borderColor:"#EF4444",backgroundColor:"#EF444433",fill:true,tension:.3,pointRadius:0}]},
+    options:chartOpts()});
+  const catAgg=aggBy(rows,"category","wastageValue");
+  charts.catPie=new Chart(document.getElementById("catPie"),{type:"doughnut",
+    data:{labels:Object.keys(catAgg),datasets:[{data:Object.values(catAgg),backgroundColor:["#7C6FEE","#3B82F6","#F59E0B","#22C55E","#EF4444","#14B8A6"]}]},
+    options:{plugins:{legend:{position:"bottom",labels:{color:"#94a3b8",boxWidth:10,font:{size:10}}}}}});
+  const byOutlet=aggBy(rows,"restaurant","salesValue");
+  const topSales=Object.entries(byOutlet).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  charts.topSalesChart=new Chart(document.getElementById("topSalesChart"),{type:"bar",
+    data:{labels:topSales.map(x=>x[0]),datasets:[{data:topSales.map(x=>x[1]),backgroundColor:"#7C6FEE"}]},
+    options:{...chartOpts(),indexAxis:"y",plugins:{legend:{display:false}}}});
+  const byWaste=aggBy(rows,"restaurant","wastageValue");
+  const topWaste=Object.entries(byWaste).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  charts.topWasteChart=new Chart(document.getElementById("topWasteChart"),{type:"bar",
+    data:{labels:topWaste.map(x=>x[0]),datasets:[{data:topWaste.map(x=>x[1]),backgroundColor:"#EF4444"}]},
+    options:{...chartOpts(),indexAxis:"y",plugins:{legend:{display:false}}}});
+}
+function exportOverviewCSV(){
+  const rows=getFilteredRows();
+  const byOutlet={};
+  rows.forEach(r=>{ if(!byOutlet[r.restaurant]) byOutlet[r.restaurant]={Outlet:r.restaurant,City:r.city,Sales:0,Purchase:0,Wastage:0,Shortage:0,ReconciliationAmt:0};
+    const o=byOutlet[r.restaurant]; o.Sales+=r.salesValue; o.Purchase+=r.purchaseValue; o.Wastage+=r.wastageValue; o.Shortage+=r.shortageValue; o.ReconciliationAmt+=r.reconciliationAmt; });
+  downloadCSV("outlet-performance-summary.csv",Object.values(byOutlet));
+}
+function chartOpts(){ return {responsive:true,plugins:{legend:{labels:{color:"#94a3b8",font:{size:10}}}},
+  scales:{x:{ticks:{color:"#64748b",font:{size:9}},grid:{color:"#1e293b"}},y:{ticks:{color:"#64748b",font:{size:9}},grid:{color:"#1e293b"}}}}; }
+
+/* ---------- GENERIC BAR MODULES ---------- */
+let genericCfg={};
+function genericBarHTML(title,groupKey,valKey,label,color){
+  genericCfg={title,groupKey,valKey,label,color};
+  return `<div class="chartCard"><div class="chartTitle">${title}</div><canvas id="genChart" height="90"></canvas></div>`;
+}
+function drawGenericChart(){
+  const rows=getFilteredRows();
+  const agg=aggBy(rows,genericCfg.groupKey,genericCfg.valKey);
+  const arr=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  charts.genChart=new Chart(document.getElementById("genChart"),{type:"bar",
+    data:{labels:arr.map(x=>x[0]),datasets:[{label:genericCfg.label,data:arr.map(x=>x[1]),backgroundColor:genericCfg.color}]},
+    options:{...chartOpts(),indexAxis:"y",plugins:{legend:{display:false}}}});
+}
+
+/* ---------- ORDERS ---------- */
+function ordersHTML(canExport){
+  const orders=scopeRows(ORDER_ROWS,currentUser);
+  const total=orders.length, completed=orders.filter(o=>o.status==="Completed").length, cancelled=orders.filter(o=>o.status==="Cancelled").length;
+  const cancelledAmt=orders.filter(o=>o.status==="Cancelled").reduce((a,o)=>a+o.amount,0);
+  const rowsHTML=orders.slice(0,15).map(o=>`<tr><td>${o.id}</td><td>${o.date}</td><td>${o.outlet}</td><td>${o.city}</td><td>${o.item}</td>
+    <td>${fmtINR(o.amount)}</td><td><span class="badge ${o.status==="Cancelled"?"badgeRed":"badgeGreen"}">${o.status}</span></td><td>${o.reason}</td></tr>`).join("");
+  return `<div class="kpiGrid">
+    ${kpi("Total Orders",fmtNum(total),null,true,"#7C6FEE","🛒")}
+    ${kpi("Completed",fmtNum(completed),null,true,"#22C55E","✔")}
+    ${kpi("Cancelled",fmtNum(cancelled),null,false,"#EF4444","✖")}
+    ${kpi("Cancelled Amount",fmtINR(cancelledAmt),null,false,"#F59E0B","⚠")}
+  </div>
+  <div class="chartCard" style="margin-bottom:20px;">
+    <div class="chartTitle">Cancellation rate: <span style="color:#fca5a5;">${((cancelled/total)*100).toFixed(2)}%</span></div>
+    <div class="chartTitle" style="margin-top:10px;">Cancellation reasons</div>
+    <canvas id="reasonChart" height="90"></canvas>
+  </div>
+  <div class="card" style="padding:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div class="chartTitle" style="margin:0;">Orders</div>
+      ${canExport?'<button onclick="exportOrdersCSV()" style="font-size:11px;color:#c4b5fd;border:1px solid rgba(167,139,250,.3);background:none;border-radius:8px;padding:6px 10px;">📤 Export CSV</button>':""}
+    </div>
+    <div class="tableWrap"><table><thead><tr><th>Order ID</th><th>Date</th><th>Outlet</th><th>City</th><th>Item</th><th>Amount</th><th>Status</th><th>Reason</th></tr></thead>
+    <tbody>${rowsHTML}</tbody></table></div>
+  </div>`;
+}
+function exportOrdersCSV(){
+  downloadCSV("orders-cancellations.csv",scopeRows(ORDER_ROWS,currentUser));
+}
+function drawOrdersChart(){
+  const orders=scopeRows(ORDER_ROWS,currentUser).filter(o=>o.status==="Cancelled");
+  const agg={}; orders.forEach(o=>{ agg[o.reason]=(agg[o.reason]||0)+1; });
+  charts.reasonChart=new Chart(document.getElementById("reasonChart"),{type:"bar",
+    data:{labels:Object.keys(agg),datasets:[{data:Object.values(agg),backgroundColor:"#EF4444"}]},
+    options:{...chartOpts(),plugins:{legend:{display:false}}}});
+}
+
+/* ---------- RAW DATA ---------- */
+let importedRowsCount=0;
+function rawDataHTML(canExport){
+  const rows=getFilteredRows().slice(0,15);
+  const rowsHTML=rows.map(r=>`<tr><td>${r.date}</td><td>${r.restaurant}</td><td>${r.city}</td><td>${r.category}</td>
+    <td>${fmtINR(r.reconciliationPrice)}</td><td>${r.opening}</td><td>${r.purchase}</td><td>${r.totalStock}</td>
+    <td>${r.consumed}</td><td>${r.wastage}</td><td>${r.shortage}</td><td>${r.closingStock}</td><td>${r.difference}</td></tr>`).join("");
+  const canUpload = currentUser.canUpload && authorize(currentUser,"rawData","Edit");
+  return `${canUpload?`<div class="card" style="padding:16px;margin-bottom:16px;border:1px dashed rgba(167,139,250,.4);">
+    <div class="chartTitle" style="margin-bottom:6px;">📥 Import raw data (CSV)</div>
+    <div style="font-size:11px;color:#64748b;margin-bottom:10px;">You have upload permission granted by admin. Expected columns match your Google Sheet schema (Restaurant, Date, Category, Raw Material, Purchase, Wastage, Closing Stock, etc.)</div>
+    <input type="file" id="csvUploadInput" accept=".csv" style="margin-bottom:0;" onchange="handleCSVUpload(event)"/>
+    <div id="uploadStatus" style="font-size:12px;color:#6ee7b7;margin-top:8px;"></div>
+  </div>`:""}
+  <div class="card" style="padding:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div class="chartTitle" style="margin:0;">Raw material data ${importedRowsCount?`<span class="badge badgeGreen" style="margin-left:8px;">+${importedRowsCount} imported</span>`:""}</div>
+      ${canExport?'<button onclick="exportRawDataCSV()" style="font-size:11px;color:#c4b5fd;border:1px solid rgba(167,139,250,.3);background:none;border-radius:8px;padding:6px 10px;">📤 Export CSV</button>':""}
+    </div>
+    <div class="tableWrap"><table><thead><tr><th>Date</th><th>Outlet</th><th>City</th><th>Category</th><th>Price</th><th>Opening</th><th>Purchase</th>
+      <th>Total Stock</th><th>Consumed</th><th>Wastage</th><th>Shortage</th><th>Closing</th><th>Difference</th></tr></thead>
+    <tbody>${rowsHTML}</tbody></table></div>
+    <div style="font-size:11px;color:#64748b;margin-top:10px;">Showing 15 of ${getFilteredRows().length} rows in your scope.</div>
+  </div>`;
+}
+function exportRawDataCSV(){
+  const rows=getFilteredRows().map(r=>({Date:r.date,Outlet:r.restaurant,City:r.city,Category:r.category,Price:r.reconciliationPrice,
+    Opening:r.opening,Purchase:r.purchase,TotalStock:r.totalStock,Consumed:r.consumed,Wastage:r.wastage,Shortage:r.shortage,Closing:r.closingStock,Difference:r.difference}));
+  downloadCSV("raw-data-export.csv",rows);
+}
+function handleCSVUpload(e){
+  const file=e.target.files[0]; if(!file) return;
+  const statusEl=document.getElementById("uploadStatus");
+  statusEl.textContent="Reading file…"; statusEl.style.color="#94a3b8";
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      const parsed=parseCSV(ev.target.result);
+      if(!parsed.length){ statusEl.textContent="No rows found in file."; statusEl.style.color="#fca5a5"; return; }
+      let added=0;
+      parsed.forEach(row=>{
+        const restaurant=row.Restaurant||row.restaurant||row.Outlet;
+        const date=row.Date||row.date;
+        if(!restaurant||!date) return;
+        const price=parseFloat(row["Reconciliation Price"]||row.Price||row.price)||0;
+        const purchase=parseFloat(row.Purchase||row.purchase)||0;
+        const wastage=parseFloat(row.Wastage||row.wastage)||0;
+        const consumed=parseFloat(row.Consumed||row["Total Consumed"])||0;
+        const opening=parseFloat(row.Opening||row.opening)||0;
+        const closingStock=parseFloat(row["Closing Stock"]||row.closingStock)||0;
+        const shortage=parseFloat(row.Shortage||row.shortage)||0;
+        const difference=parseFloat(row.Difference||row.difference)||0;
+        RAW_ROWS.push({id:RAW_ROWS.length+1,restaurant,city:outletCity(restaurant)||row.City||"Noida",date,
+          category:row.Category||row.category||"Vegetables",reconciliationPrice:price,opening,purchase,
+          totalStock:opening+purchase,consumed,wastage,shortage,closingStock,difference,
+          salesValue:Math.round(consumed*price*1.5),wastageValue:wastage*price,purchaseValue:purchase*price,
+          consumptionValue:consumed*price,shortageValue:shortage*price,reconciliationAmt:difference*price});
+        added++;
+      });
+      importedRowsCount+=added;
+      const newlyAdded=RAW_ROWS.slice(RAW_ROWS.length-added);
+      persistUploadedRows(newlyAdded);
+      AUDIT.unshift({type:"Import",actor:currentUser.username,detail:`Imported ${added} raw data rows via CSV`,ts:new Date()}); persistAudit();
+      statusEl.textContent=`✔ Imported ${added} rows successfully.`; statusEl.style.color="#6ee7b7";
+      setTimeout(()=>renderPage(),700);
+    }catch(err){ statusEl.textContent="Failed to parse CSV: "+err.message; statusEl.style.color="#fca5a5"; }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- DATA HEALTH ---------- */
+function dataHealthHTML(){
+  const rows=getScopedRows();
+  const neg=rows.filter(r=>r.closingStock<0).length;
+  const bigDiff=rows.filter(r=>Math.abs(r.difference)>15).length;
+  return `<div class="card" style="padding:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+    <div><div class="chartTitle" style="margin:0;">Google Sheets connection</div>
+    <div style="font-size:12px;color:#64748b;">Last updated: ${lastUpdated.toLocaleString()} · Auto-refresh every 10 min</div></div>
+    <button onclick="refreshData();renderPage();" style="font-size:12px;background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:8px 14px;">↻ Refresh data</button>
+  </div>
+  <div class="kpiGrid">
+    ${kpi("Total Rows",fmtNum(rows.length),null,true,"#7C6FEE","🗄️")}
+    ${kpi("Negative Closing Stock",neg,null,neg===0,neg===0?"#22C55E":"#EF4444","⚠")}
+    ${kpi("Large Variance Rows",bigDiff,null,false,"#F59E0B","⇄")}
+  </div>
+  <div class="card" style="padding:16px;">
+    <div class="chartTitle">Connection setup (for engineering)</div>
+    <ol style="font-size:12px;color:#94a3b8;padding-left:18px;line-height:1.9;">
+      <li>Create a Google Cloud service account, enable Sheets API, share the sheet with its email as Viewer.</li>
+      <li>Backend polls rows via sheets.spreadsheets.values.get on a schedule or on Refresh.</li>
+      <li>New rows detected via row-count/hash comparison — no redeploy needed.</li>
+      <li>Cache server-side (e.g. 60s TTL) to keep the dashboard fast.</li>
+    </ol>
+  </div>`;
+}
+
+/* ---------- REPORTS ---------- */
+let reportView=null;
+function reportsHTML(canExport){
+  if(!canExport) return `<div class="card" style="padding:24px;"><div class="chartTitle">Reports & export</div>
+    <p style="font-size:13px;color:#64748b;margin-top:8px;">Your role has view-only access — exporting requires Export or Full Access permission on Reports.</p></div>`;
+  if(reportView==="wastage") return wastageReportHTML();
+  const reps=[["Sales Summary","💰"],["Wastage Report","⚠️"],["Purchase Report","🛒"],["Variance Report","⇄"],["Stock Reconciliation","📦"],["Order Cancellations","❌"]];
+  return `<div class="card" style="padding:24px;"><div class="chartTitle" style="margin-bottom:14px;">Reports & export</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+    ${reps.map(([r,ic])=>`<button onclick="${r==='Wastage Report'?"reportView='wastage';renderPage();":`downloadReportCSV('${r}')`}" style="display:flex;align-items:center;gap:8px;font-size:12px;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:12px;color:#cbd5e1;background:none;text-align:left;">${ic} ${r}</button>`).join("")}
+    </div></div>`;
+}
+function downloadReportCSV(name){
+  const rows=getScopedRows();
+  downloadCSV(name.toLowerCase().replace(/\s+/g,"-")+".csv",rows.map(r=>({Date:r.date,Outlet:r.restaurant,City:r.city,Category:r.category,
+    Sales:r.salesValue,Purchase:r.purchaseValue,Wastage:r.wastageValue,Shortage:r.shortageValue,ReconciliationAmt:r.reconciliationAmt})));
+}
+function wastageReportHTML(){
+  const rows=getScopedRows();
+  const totalWastage=rows.reduce((a,r)=>a+r.wastageValue,0);
+  const totalConsumption=rows.reduce((a,r)=>a+r.consumptionValue,0);
+  const wastagePct=totalConsumption?((totalWastage/totalConsumption)*100).toFixed(2):"0.00";
+  const byOutlet={}; rows.forEach(r=>{ if(!byOutlet[r.restaurant]) byOutlet[r.restaurant]={outlet:r.restaurant,city:r.city,wastage:0,consumption:0}; byOutlet[r.restaurant].wastage+=r.wastageValue; byOutlet[r.restaurant].consumption+=r.consumptionValue; });
+  const outletArr=Object.values(byOutlet).sort((a,b)=>b.wastage-a.wastage);
+  const worst=outletArr[0];
+  const byCat=aggBy(rows,"category","wastageValue");
+  const worstCat=Object.entries(byCat).sort((a,b)=>b[1]-a[1])[0];
+  const rowsHTML=outletArr.slice(0,12).map((o,i)=>{
+    const wp=o.consumption?(o.wastage/o.consumption)*100:0;
+    const tone=wp>8?"badgeRed":wp>5?"badgeAmber":"badgeGreen";
+    return `<tr><td style="color:#64748b;">${i+1}</td><td style="color:#e2e8f0;font-weight:500;">${o.outlet}</td><td>${o.city}</td>
+      <td style="color:#fca5a5;font-weight:500;">${fmtINR(o.wastage)}</td><td>${wp.toFixed(2)}%</td><td><span class="badge ${tone}">${wp>8?"Critical":wp>5?"Watch":"Healthy"}</span></td></tr>`;
+  }).join("");
+  return `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+    <div><button onclick="reportView=null;renderPage();" style="font-size:12px;color:#94a3b8;background:none;border:none;">← Back to reports</button></div>
+    <button onclick="exportWastageReportCSV()" style="font-size:12px;background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:9px 16px;">📤 Download wastage report (CSV)</button>
+  </div>
+  <div style="background:linear-gradient(135deg,rgba(239,68,68,.12),rgba(124,58,237,.08));border:1px solid rgba(239,68,68,.25);border-radius:14px;padding:20px;margin-bottom:20px;">
+    <div style="font-size:11px;color:#fca5a5;text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin-bottom:6px;">Wastage Report</div>
+    <div style="font-size:26px;font-weight:700;color:#fff;margin-bottom:4px;">${fmtINR(totalWastage)} total wastage</div>
+    <div style="font-size:13px;color:#cbd5e1;">${wastagePct}% of total consumption · Highest at <b>${worst?worst.outlet:"-"}</b> · Worst category <b>${worstCat?worstCat[0]:"-"}</b></div>
+  </div>
+  <div class="kpiGrid">
+    ${kpi("Total Wastage",fmtINR(totalWastage),"8.4%",false,"#EF4444","⚠️")}
+    ${kpi("Wastage %",wastagePct+"%",null,false,"#F59E0B","📉")}
+    ${kpi("Outlets Analyzed",outletArr.length,null,true,"#7C6FEE","🏪")}
+    ${kpi("Worst Category",worstCat?worstCat[0]:"-",null,false,"#EC4899","🏷️")}
+  </div>
+  <div class="grid2">
+    <div class="chartCard"><div class="chartTitle">Wastage by outlet — ranked</div><canvas id="wrOutletChart" height="120"></canvas></div>
+    <div class="chartCard"><div class="chartTitle">Wastage by category</div><canvas id="wrCatChart" height="120"></canvas></div>
+  </div>
+  <div class="card" style="padding:16px;">
+    <div class="chartTitle" style="margin-bottom:12px;">Outlet-wise wastage ranking</div>
+    <div class="tableWrap"><table><thead><tr><th>#</th><th>Outlet</th><th>City</th><th>Wastage</th><th>Wastage %</th><th>Status</th></tr></thead>
+    <tbody>${rowsHTML}</tbody></table></div>
+  </div>`;
+}
+function drawWastageReportCharts(){
+  const rows=getScopedRows();
+  const byOutlet=aggBy(rows,"restaurant","wastageValue");
+  const top=Object.entries(byOutlet).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  charts.wrOutletChart=new Chart(document.getElementById("wrOutletChart"),{type:"bar",
+    data:{labels:top.map(x=>x[0]),datasets:[{data:top.map(x=>x[1]),backgroundColor:"#EF4444"}]},
+    options:{...chartOpts(),indexAxis:"y",plugins:{legend:{display:false}}}});
+  const byCat=aggBy(rows,"category","wastageValue");
+  charts.wrCatChart=new Chart(document.getElementById("wrCatChart"),{type:"doughnut",
+    data:{labels:Object.keys(byCat),datasets:[{data:Object.values(byCat),backgroundColor:["#EF4444","#F59E0B","#EC4899","#7C6FEE","#3B82F6","#14B8A6"]}]},
+    options:{plugins:{legend:{position:"bottom",labels:{color:"#94a3b8",boxWidth:10,font:{size:10}}}}}});
+}
+function exportWastageReportCSV(){
+  const rows=getScopedRows();
+  const byOutlet={}; rows.forEach(r=>{ if(!byOutlet[r.restaurant]) byOutlet[r.restaurant]={Outlet:r.restaurant,City:r.city,Wastage:0,Consumption:0}; byOutlet[r.restaurant].Wastage+=r.wastageValue; byOutlet[r.restaurant].Consumption+=r.consumptionValue; });
+  const arr=Object.values(byOutlet).map(o=>({...o,"Wastage %":o.Consumption?((o.Wastage/o.Consumption)*100).toFixed(2):"0.00"}));
+  downloadCSV("wastage-report.csv",arr);
+}
+
+/* ---------- ALERTS ---------- */
+function alertsHTML(){
+  const rows=getScopedRows();
+  const byOutlet={}; rows.forEach(r=>{ if(!byOutlet[r.restaurant]) byOutlet[r.restaurant]={wastage:0,consumption:0,shortage:0}; byOutlet[r.restaurant].wastage+=r.wastageValue; byOutlet[r.restaurant].consumption+=r.consumptionValue; byOutlet[r.restaurant].shortage+=r.shortageValue; });
+  const hw=Object.entries(byOutlet).filter(([k,v])=>v.consumption&&(v.wastage/v.consumption)>0.06);
+  const hs=Object.entries(byOutlet).filter(([k,v])=>v.shortage>20000);
+  const lowStock=rows.filter(r=>r.closingStock<5).length;
+  return `<div class="grid2b" style="grid-template-columns:repeat(3,1fr);">
+    <div class="chartCard"><div class="chartTitle" style="color:#fca5a5;">⚠ High wastage outlets (${hw.length})</div>
+      ${hw.slice(0,8).map(([k,v])=>`<div style="display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;padding:4px 0;"><span>${k}</span><span style="color:#fca5a5;">${fmtINR(v.wastage)}</span></div>`).join("")||'<div style="font-size:12px;color:#64748b;">None in scope.</div>'}</div>
+    <div class="chartCard"><div class="chartTitle" style="color:#fcd34d;">⚠ High shortage outlets (${hs.length})</div>
+      ${hs.slice(0,8).map(([k,v])=>`<div style="display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;padding:4px 0;"><span>${k}</span><span style="color:#fcd34d;">${fmtINR(v.shortage)}</span></div>`).join("")||'<div style="font-size:12px;color:#64748b;">None in scope.</div>'}</div>
+    <div class="chartCard"><div class="chartTitle" style="color:#c4b5fd;">📦 Low stock line items</div>
+      <div style="font-size:24px;font-weight:600;color:#fff;">${lowStock}</div>
+      <div style="font-size:12px;color:#64748b;margin-top:4px;">Rows with closing stock below 5 units.</div></div>
+  </div>`;
+}
+
+/* ---------- SETTINGS ---------- */
+function settingsHTML(){
+  return `<div class="card" style="padding:20px;max-width:420px;">
+    <div class="chartTitle" style="margin-bottom:14px;">Account settings</div>
+    <label>Name</label><input type="text" value="${currentUser.name}"/>
+    <label>Role</label><input type="text" value="${currentUser.role}" disabled style="opacity:.5;"/>
+    <button class="btnPrimary" style="width:auto;padding:9px 18px;">Save changes</button>
+  </div>`;
+}
+
+/* ---------- ADMIN ---------- */
+let adminTab="users";
+function adminHTML(){
+  const tabs=[["users","Users"],["roles","Roles & Permissions"],["access","City / Outlet Access"],["audit","Audit Logs"]];
+  let body="";
+  if(adminTab==="users") body=adminUsersHTML();
+  else if(adminTab==="roles") body=adminRolesHTML();
+  else if(adminTab==="access") body=adminAccessHTML();
+  else body=adminAuditHTML();
+  return `<div class="tabRow">${tabs.map(([k,l])=>`<button class="tabBtn${adminTab===k?" active":""}" onclick="adminTab='${k}';renderPage();">${l}</button>`).join("")}</div>${body}`;
+}
+let editingUserId=null;
+function adminUsersHTML(){
+  const rows=USERS.map(u=>{
+    if(editingUserId===u.id){
+      return `<tr>
+        <td><input type="text" id="editName-${u.id}" value="${u.name}" style="margin:0;padding:6px 8px;font-size:12px;"/></td>
+        <td><input type="text" id="editUsername-${u.id}" value="${u.username}" style="margin:0;padding:6px 8px;font-size:12px;"/></td>
+        <td><input type="password" id="editPassword-${u.id}" placeholder="New password" style="margin:0;padding:6px 8px;font-size:12px;"/></td>
+        <td><select id="editRole-${u.id}" style="margin:0;padding:6px 8px;font-size:12px;">${Object.keys(ROLES).map(r=>`<option ${r===u.role?"selected":""}>${r}</option>`).join("")}</select></td>
+        <td style="text-align:center;"><input type="checkbox" id="editUpload-${u.id}" ${u.canUpload?"checked":""} style="width:auto;margin:0;"/></td>
+        <td><span class="badge ${u.active!==false?"badgeGreen":"badgeGray"}">${u.active!==false?"Active":"Disabled"}</span></td>
+        <td style="display:flex;gap:6px;">
+          <button onclick="saveUserEdit(${u.id})" style="font-size:11px;color:#6ee7b7;background:none;border:1px solid rgba(52,211,153,.3);border-radius:6px;padding:5px 8px;">✔ Save</button>
+          <button onclick="editingUserId=null;renderPage();" style="font-size:11px;color:#94a3b8;background:none;border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:5px 8px;">✕</button>
+        </td></tr>`;
+    }
+    return `<tr><td style="color:#e2e8f0;">${u.name}</td><td>${u.username}</td><td>••••••••</td><td>${u.role}</td>
+      <td style="text-align:center;">${u.canUpload?'<span class="badge badgeGreen">Yes</span>':'<span class="badge badgeGray">No</span>'}</td>
+      <td><span class="badge ${u.active!==false?"badgeGreen":"badgeGray"}">${u.active!==false?"Active":"Disabled"}</span></td>
+      <td style="display:flex;gap:6px;">
+        <button onclick="editingUserId=${u.id};renderPage();" style="font-size:11px;color:#c4b5fd;background:none;border:1px solid rgba(167,139,250,.3);border-radius:6px;padding:5px 8px;">✎ Edit</button>
+        <button onclick="toggleUserActive(${u.id})" style="font-size:11px;color:${u.active!==false?"#fca5a5":"#6ee7b7"};background:none;border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:5px 8px;">${u.active!==false?"Disable":"Enable"}</button>
+      </td></tr>`;
+  }).join("");
+  return `<div class="card" style="padding:16px;margin-bottom:16px;">
+  <div class="chartTitle" style="margin-bottom:10px;">➕ Add new user</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end;">
+    <div><label>Full name</label><input type="text" id="newUserName" placeholder="Full name" style="margin:0;"/></div>
+    <div><label>Username</label><input type="text" id="newUserUsername" placeholder="username" style="margin:0;"/></div>
+    <div><label>Password</label><input type="password" id="newUserPassword" placeholder="Password" style="margin:0;"/></div>
+    <div><label>Role</label><select id="newUserRole" style="margin:0;">${Object.keys(ROLES).map(r=>`<option>${r}</option>`).join("")}</select></div>
+    <button onclick="addNewUser()" class="btnPrimary" style="width:auto;padding:9px 16px;">Add user</button>
+  </div>
+  <div id="addUserMsg" style="font-size:12px;margin-top:8px;"></div>
+  </div>
+  <div class="card" style="padding:16px;"><div class="chartTitle" style="margin-bottom:10px;">Users (${USERS.length})</div>
+  <div class="tableWrap"><table><thead><tr><th>Name</th><th>Username</th><th>Password</th><th>Role</th><th style="text-align:center;">Upload access</th><th>Status</th><th>Actions</th></tr></thead>
+  <tbody>${rows}</tbody></table></div>
+  <p style="font-size:11px;color:#64748b;margin-top:10px;">"Upload access" lets a user import raw data CSVs on the Raw Data page. Only admin can grant it. In production, password changes must go through a hashed, backend-verified flow — this panel demonstrates the admin UX against in-memory state.</p></div>`;
+}
+function addNewUser(){
+  const name=document.getElementById("newUserName").value.trim();
+  const username=document.getElementById("newUserUsername").value.trim();
+  const password=document.getElementById("newUserPassword").value;
+  const role=document.getElementById("newUserRole").value;
+  const msg=document.getElementById("addUserMsg");
+  if(!name||!username||!password){ msg.textContent="Fill all fields."; msg.style.color="#fca5a5"; return; }
+  if(USERS.some(u=>u.username===username)){ msg.textContent="Username already exists."; msg.style.color="#fca5a5"; return; }
+  USERS.push({id:nextUserId++,name,username,password,role,canUpload:false,active:true});
+  persistUsers();
+  AUDIT.unshift({type:"User Added",actor:currentUser.username,detail:`Created user ${username} (${role})`,ts:new Date()}); persistAudit();
+  msg.textContent="✔ User added."; msg.style.color="#6ee7b7";
+  setTimeout(()=>renderPage(),500);
+}
+function saveUserEdit(id){
+  const u=USERS.find(x=>x.id===id); if(!u) return;
+  const newName=document.getElementById(`editName-${id}`).value.trim();
+  const newUsername=document.getElementById(`editUsername-${id}`).value.trim();
+  const newPassword=document.getElementById(`editPassword-${id}`).value;
+  const newRole=document.getElementById(`editRole-${id}`).value;
+  const newUpload=document.getElementById(`editUpload-${id}`).checked;
+  if(newUsername!==u.username && USERS.some(x=>x.username===newUsername)){ alert("Username already taken."); return; }
+  u.name=newName||u.name; u.username=newUsername||u.username; u.role=newRole; u.canUpload=newUpload;
+  if(newPassword) u.password=newPassword;
+  persistUsers();
+  AUDIT.unshift({type:"User Edited",actor:currentUser.username,detail:`Updated ${u.username}${newPassword?" (password changed)":""}`,ts:new Date()}); persistAudit();
+  editingUserId=null; renderPage();
+}
+function toggleUserActive(id){
+  const u=USERS.find(x=>x.id===id); if(!u) return;
+  u.active=u.active===false?true:false;
+  persistUsers();
+  AUDIT.unshift({type:"User Edited",actor:currentUser.username,detail:`${u.active?"Enabled":"Disabled"} ${u.username}`,ts:new Date()}); persistAudit();
+  renderPage();
+}
+let selectedRoleAdmin="Administrator";
+function adminRolesHTML(){
+  const role=ROLES[selectedRoleAdmin];
+  return `<div class="card" style="padding:16px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+    <div class="chartTitle" style="margin:0;">Permission matrix</div>
+    <select id="roleSelect" onchange="selectedRoleAdmin=this.value;renderPage();">${Object.keys(ROLES).map(r=>`<option ${r===selectedRoleAdmin?"selected":""}>${r}</option>`).join("")}</select>
+  </div>
+  <div class="tableWrap"><table><thead><tr><th>Module</th>${PERM_LEVELS.map(l=>`<th style="text-align:center;">${l}</th>`).join("")}</tr></thead>
+  <tbody>${MODULES.map(m=>`<tr><td style="color:#e2e8f0;">${m.icon} ${m.label}</td>
+    ${PERM_LEVELS.map(l=>`<td style="text-align:center;"><input type="radio" name="perm-${m.key}" ${role.permissions[m.key]===l?"checked":""} onchange="ROLES['${selectedRoleAdmin}'].permissions['${m.key}']='${l}';persistRoles();AUDIT.unshift({type:'Permission Change',actor:currentUser.username,detail:'Set '+'${m.key}'+' to ${l} for ${selectedRoleAdmin}',ts:new Date()});persistAudit();renderNav();"/></td>`).join("")}
+    </tr>`).join("")}</tbody></table></div></div>`;
+}
+function adminAccessHTML(){
+  const role=ROLES[selectedRoleAdmin];
+  return `<div class="card" style="padding:16px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+    <div class="chartTitle" style="margin:0;">Data-level access scope</div>
+    <select onchange="selectedRoleAdmin=this.value;renderPage();">${Object.keys(ROLES).map(r=>`<option ${r===selectedRoleAdmin?"selected":""}>${r}</option>`).join("")}</select>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+    <div><div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">City access: <b>${role.cityAccess}</b>${role.cityAccess==="selected"?" ("+ (role.cities||[]).join(", ")+")":""}</div></div>
+    <div><div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">Outlet access: <b>${role.outletAccess}</b>${role.outletAccess==="selected"?" ("+ (role.outlets||[]).join(", ")+")":""}</div></div>
+  </div>
+  <p style="font-size:11px;color:#64748b;margin-top:14px;">This scope is enforced centrally by scopeRows() before any chart/table renders — must be re-applied server-side in production.</p></div>`;
+}
+function adminAuditHTML(){
+  return `<div class="card" style="padding:16px;"><div class="chartTitle" style="margin-bottom:10px;">Audit log</div>
+  <div class="tableWrap"><table><thead><tr><th>Time</th><th>Actor</th><th>Type</th><th>Detail</th></tr></thead>
+  <tbody>${AUDIT.length===0?'<tr><td colspan="4" style="text-align:center;color:#64748b;">No activity yet this session.</td></tr>':
+    AUDIT.map(a=>`<tr><td>${a.ts.toLocaleString()}</td><td>${a.actor}</td><td><span class="badge ${a.type==="Login"?"badgeGreen":"badgeGray"}">${a.type}</span></td><td>${a.detail}</td></tr>`).join("")}
+  </tbody></table></div></div>`;
+}
+function bindAdminEvents(){}
+
+/* enable Enter key on login */
+document.getElementById("loginPass")?.addEventListener("keydown",e=>{ if(e.key==="Enter") doLogin(); });
+</script>
+</body>
+</html>
